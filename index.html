@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Financeiro Integrado</title>
+<style>
+    /* COMPORTAMENTO PADRÃO (DESKTOP) */
+    html, body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden; /* Trava a tela no desktop */
+    }
+
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #fcfcfc;
+        color: #000;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        padding: 15px; 
+    }
+
+    /* Grid Principal */
+    .dashboard {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 20px;
+        width: 100%;
+        max-width: 1600px;
+        margin: 0 auto;
+        flex-grow: 1; 
+        align-items: stretch;
+    }
+
+    .coluna {
+        display: flex;
+        flex-direction: column;
+        height: 100%; 
+    }
+
+    .titulo-principal {
+        text-align: center;
+        margin-top: 0;
+        margin-bottom: 10px;
+        font-size: clamp(1.5rem, 3.5vh, 2rem); 
+        text-transform: uppercase;
+        font-weight: bold;
+        letter-spacing: 1px;
+    }
+
+    /* Grid 2x2 para o Balanço Patrimonial */
+    .grid-balanco {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 20px;
+        flex-grow: 1;
+    }
+
+    .balao {
+        border: 2px solid #FFFFFF;
+        border-radius: 20px; 
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1; 
+        overflow: hidden;
+    }
+
+    .balao-header {
+        padding: 10px 20px;
+        text-align: center;
+        color: #FFFFFF;
+        font-size: clamp(0.9rem, 2vh, 1.1rem);
+        font-weight: bold;
+        text-transform: uppercase;
+    }
+
+    .balao-body {
+        padding: 12px 20px 15px 20px;
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+        justify-content: space-between;
+        overflow: hidden;
+    }
+
+    /* Cores */
+    .balao-dre { background-color: #FAD1DD; color: #7A1E37; }
+    .balao-dre .balao-header { background-color: #E5A4B7; }
+
+    .balao-ativo-circ { background-color: #C8E4FB; color: #0F4C8A; }
+    .balao-ativo-circ .balao-header { background-color: #92C2EC; }
+
+    .balao-passivo-circ { background-color: #C9EBD0; color: #1A662C; }
+    .balao-passivo-circ .balao-header { background-color: #92CBA0; }
+
+    .balao-ativo-nao-circ { background-color: #D1EFF5; color: #176882; }
+    .balao-ativo-nao-circ .balao-header { background-color: #96D3E0; }
+
+    .balao-passivo-nao-circ { background-color: #EBD1F5; color: #61238E; }
+    .balao-passivo-nao-circ .balao-header { background-color: #D4A3E3; }
+
+    .conteudo-dinamico {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between; 
+        flex-grow: 1;
+        overflow: hidden; 
+    }
+
+    .linha {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: clamp(10px, 1.4vh, 14px); 
+        padding: 1px 0; 
+    }
+
+    .conta {
+        flex-grow: 1;
+        text-align: left;
+        padding-right: 10px;
+        white-space: nowrap; 
+        overflow: hidden;
+        text-overflow: ellipsis; 
+    }
+
+    .valor {
+        width: 75px;
+        text-align: right;
+    }
+
+    .linha-cabecalho {
+        font-weight: bold;
+        margin-bottom: 10px;
+        border-bottom: none; 
+        padding-bottom: 5px;
+    }
+
+    .destaque { font-weight: bold; }
+    
+    #indicador-pagina {
+        display: none;
+        text-align: center;
+        color: #888;
+        font-size: 0.9em;
+        margin-bottom: 10px;
+        font-weight: bold;
+    }
+
+    /* Classe para alternar textos entre desktop e mobile */
+    .mobile-text { display: none; }
+    .desktop-text { display: inline; }
+
+    /* COMPORTAMENTO MOBILE */
+    @media (max-width: 800px) {
+        html, body {
+            height: auto; 
+            overflow-y: auto; 
+            overflow-x: hidden;
+        }
+
+        .dashboard {
+            display: flex;
+            flex-direction: column; 
+            gap: 15px;
+        }
+
+        .grid-balanco {
+            display: flex;
+            flex-direction: column; 
+            gap: 15px;
+        }
+
+        .coluna {
+            height: auto;
+        }
+
+        .balao {
+            min-height: 250px; 
+        }
+
+        .titulo-principal {
+            font-size: 1.5rem;
+            margin-top: 15px;
+        }
+
+        .linha {
+            font-size: 11px; 
+            padding: 3px 0;
+        }
+        
+        .valor {
+            width: 60px; 
+        }
+
+        /* Inverte a exibição do texto no mobile */
+        .desktop-text { display: none; }
+        .mobile-text { display: inline; }
+    }
+</style>
+</head>
+<body>
+
+<div id="indicador-pagina">Carregando dados...</div>
+
+<div class="dashboard" id="telaDashboard">
+    
+    <div class="coluna">
+        <div class="titulo-principal" style="color: #E5A4B7;"><b><span style='font-size: 0.8em;'>DRE</span></b></div>
+        <div class="balao balao-dre">
+            <div class="balao-header"><b id="nome-empresa">EMPRESA</b></div>
+            <div class="balao-body">
+                <div class="linha linha-cabecalho">
+                    <span class="conta">Ano</span>
+                    <span class="valor cabecalho-ano2">Data 2</span>
+                    <span class="valor cabecalho-ano1">Data 1</span>
+                </div>
+                <div class="conteudo-dinamico dre-dinamico">
+                    <div class="linha"><span class="conta">VENDAS BRUTAS</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) DEVOLUÇÕES/CANCELAMENTOS/ABATIMENTOS</span><span class="mobile-text">(-) DEV./CANC./ABAT.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) IMPOSTOS (ICMS/PIS/COFINS)</span><span class="mobile-text">(-) IMPOSTOS</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha destaque"><span class="conta">(=) VENDAS LÍQUIDAS</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) CUSTO DOS PRODUTOS VENDIDOS</span><span class="mobile-text">(-) CMV</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha destaque"><span class="conta">(=) LUCRO BRUTO</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) DESPESAS ADMINISTRATIVAS</span><span class="mobile-text">(-) DESP. ADMIN.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) DESPESAS COMERCIAIS</span><span class="mobile-text">(-) DESP. COMERC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) DESPESAS FINANCEIRAS</span><span class="mobile-text">(-) DESP. FINANC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) DESPESAS GERAIS</span><span class="mobile-text">(-) DESP. GERAIS</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(+) RECEITAS FINANCEIRAS</span><span class="mobile-text">(+) REC. FINANCEIRAS</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha destaque"><span class="conta"><span class="desktop-text">(=) LUCRO OPERACIONAL</span><span class="mobile-text">(=) LUCRO OPERAC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) DESPESAS NÃO OPERACIONAIS</span><span class="mobile-text">(-) DESP. NÃO OPERAC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(+) RECEITAS NÃO OPERACIONAIS</span><span class="mobile-text">(+) REC. NÃO OPERAC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha destaque"><span class="conta"><span class="desktop-text">(=) LUCRO ANTES DO IMPOSTO DE RENDA</span><span class="mobile-text">(=) LUCRO ANTES I.R.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    <div class="linha"><span class="conta"><span class="desktop-text">(-) PROVISÃO DE IMPOSTO DE RENDA</span><span class="mobile-text">(-) PROVISÃO I.R.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="coluna">
+        <div class="titulo-principal" style="color: #92C2EC;"><b><span style='font-size: 0.8em;'>Balanço Patrimonial</span></b></div>
+        <div class="grid-balanco">
+            
+            <div class="balao balao-ativo-circ">
+                <div class="balao-header"><b>Ativo Circulante</b></div>
+                <div class="balao-body">
+                    <div class="linha linha-cabecalho">
+                        <span class="conta">Ano</span>
+                        <span class="valor cabecalho-ano2">Data 2</span>
+                        <span class="valor cabecalho-ano1">Data 1</span>
+                    </div>
+                    <div class="conteudo-dinamico ac-dinamico">
+                        <div class="linha"><span class="conta">CAIXA/BANCOS</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">APLICAÇÕES DE LIQUIDEZ IMEDIATA</span><span class="mobile-text">APLIC. LIQ. IMEDIATA</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">SUB-TOTAL DISPONÍVEL</span><span class="mobile-text">SUB-TOTAL DISP.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">DUPLICATAS A RECEBER</span><span class="mobile-text">DUPLICATAS REC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">CONTAS A RECEBER</span><span class="mobile-text">CONTAS A REC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">(-) PROVISÃO PARA DEVEDORES DUVIDOSOS</span><span class="mobile-text">(-) PDD</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta">SUB-TOTAL CLIENTES</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">ESTOQUE</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">(-) OBSOLETO</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta">SALDO DE ESTOQUE</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">TOTAL DO ATIVO CIRCULANTE</span><span class="mobile-text">TOTAL DO ATIVO CIRC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="balao balao-passivo-circ">
+                <div class="balao-header"><b>Passivo Circulante</b></div>
+                <div class="balao-body">
+                    <div class="linha linha-cabecalho">
+                        <span class="conta">Ano</span>
+                        <span class="valor cabecalho-ano2">Data 2</span>
+                        <span class="valor cabecalho-ano1">Data 1</span>
+                    </div>
+                    <div class="conteudo-dinamico pc-dinamico">
+                        <div class="linha"><span class="conta">FORNECEDOR</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">SALÁRIOS E ENCARGOS SOCIAIS</span><span class="mobile-text">SALÁRIOS/ENCARGOS</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">IMPOSTOS A PAGAR</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">DIVIDENDOS A PAGAR</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">DUPLICATAS A PAGAR</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">EMPRESTIMOS A PAGAR EM CURTO PRAZO</span><span class="mobile-text">EMPRÉSTIMOS C.P.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">CONTAS A PAGAR</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">TOTAL DO PASSIVO CIRCULANTE</span><span class="mobile-text">TOTAL PASSIVO CIRC.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="balao balao-ativo-nao-circ">
+                <div class="balao-header"><b>Ativo Não Circulante</b></div>
+                <div class="balao-body">
+                    <div class="linha linha-cabecalho">
+                        <span class="conta">Ano</span>
+                        <span class="valor cabecalho-ano2">Data 2</span>
+                        <span class="valor cabecalho-ano1">Data 1</span>
+                    </div>
+                    <div class="conteudo-dinamico anc-dinamico">
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">TOTAL REALIZÁVEL A LONGO PRAZO</span><span class="mobile-text">TOTAL REALIZ. L.P.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">INVESTIMENTO</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">IMOBILIZADO</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">(-) DEPRECIAÇÃO / AMORTIZAÇÃO</span><span class="mobile-text">(-) DEPREC./AMORT.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">TOTAL ATIVO PERMANENTE</span><span class="mobile-text">TOTAL ATIVO PERM.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta">TOTAL DO ATIVO</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="balao balao-passivo-nao-circ">
+                <div class="balao-header"><b>Passivo Não Circulante</b></div>
+                <div class="balao-body">
+                    <div class="linha linha-cabecalho">
+                        <span class="conta">Ano</span>
+                        <span class="valor cabecalho-ano2">Data 2</span>
+                        <span class="valor cabecalho-ano1">Data 1</span>
+                    </div>
+                    <div class="conteudo-dinamico pnc-dinamico">
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">TOTAL DO EXIGÍVEL A LONGO PRAZO</span><span class="mobile-text">TOTAL EXIGÍVEL L.P.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">CAPITAL SOCIAL</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta">RESERVAS</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">AÇÕES EM TESOURARIA</span><span class="mobile-text">AÇÕES TESOURARIA</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha"><span class="conta"><span class="desktop-text">LUCRO/PREJUÍZO ACUMULADO</span><span class="mobile-text">LUCRO/PREJ. ACUM.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta"><span class="desktop-text">TOTAL DO PATRIMÔNIO LÍQUIDO</span><span class="mobile-text">TOTAL PATRIM. LÍQ.</span></span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                        <div class="linha destaque"><span class="conta">PASSIVO TOTAL</span><span class="valor">0,00</span><span class="valor">0,00</span></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const empresas = [
+        {
+            nome: "AGC S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["2.284,97", "2.231,54"], ["0,00", "0,00"], ["217,37", "212,28"], ["2.067,60", "2.019,25"],
+                ["1.568,55", "1.537,90"], ["499,05", "481,36"], ["270,49", "255,28"], ["75,14", "70,91"],
+                ["16,62", "17,84"], ["30,05", "28,36"], ["11,86", "21,68"], ["118,62", "130,63"],
+                ["196,54", "48,15"], ["0,00", "0,00"], ["77,92", "82,48"], ["16,12", "16,69"]
+            ],
+            ac: [
+                ["107,99", "146,06"], ["0,00", "0,00"], ["107,99", "146,06"], ["332,44", "338,85"],
+                ["106,70", "102,91"], ["0,00", "0,00"], ["439,14", "441,76"], ["454,14", "454,06"],
+                ["0,00", "0,00"], ["454,14", "454,06"], ["1.001,27", "1.041,88"]
+            ],
+            pc: [
+                ["201,80", "206,57"], ["62,21", "57,86"], ["104,91", "100,84"], ["0,00", "0,00"],
+                ["109,92", "127,82"], ["91,32", "102,58"], ["129,94", "121,64"], ["700,11", "717,31"]
+            ],
+            anc: [
+                ["39,02", "39,68"], ["196,45", "220,26"], ["1.550,86", "1.457,95"], ["0,00", "0,00"],
+                ["1.849,37", "1.851,43"], ["2.889,67", "2.932,99"]
+            ],
+            pnc: [
+                ["465,04", "509,96"], ["355,12", "382,15"], ["624,64", "451,02"], ["0,00", "0,00"],
+                ["744,77", "872,55"], ["1.724,52", "1.705,72"], ["2.889,67", "2.932,99"]
+            ]
+        },
+        {
+            nome: "ALPARGATAS S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["4.126,67", "4.540,21"], ["0,00", "0,00"], ["392,57", "431,91"], ["3.734,10", "4.108,30"],
+                ["2.237,90", "2.335,60"], ["1.496,20", "1.772,70"], ["232,30", "263,80"], ["1.218,90", "1.321,10"],
+                ["128,30", "1.582,20"], ["0,00", "114,00"], ["91,70", "140,60"], ["86,10", "1.445,50"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["86,10", "1.445,50"], ["21,30", "422,00"]
+            ],
+            ac: [
+                ["1.488,50", "922,50"], ["0,00", "0,00"], ["1.488,50", "922,50"], ["997,90", "883,75"],
+                ["263,60", "395,60"], ["0,00", "0,00"], ["1.261,50", "1.279,35"], ["709,10", "997,75"],
+                ["0,00", "0,00"], ["709,10", "997,75"], ["3.459,10", "3.199,60"]
+            ],
+            pc: [
+                ["455,40", "395,10"], ["190,00", "79,60"], ["79,50", "35,60"], ["25,20", "5,20"],
+                ["139,20", "147,40"], ["422,20", "287,30"], ["38,10", "34,90"], ["1.349,60", "985,10"]
+            ],
+            anc: [
+                ["494,30", "416,80"], ["835,60", "627,90"], ["1.604,70", "1.585,40"], ["0,00", "0,00"],
+                ["2.886,30", "2.711,00"], ["6.839,70", "6.327,40"]
+            ],
+            pnc: [
+                ["1.453,70", "1.614,80"], ["3.906,90", "3.967,10"], ["38,70", "179,30"], ["0,00", "0,00"],
+                ["90,80", "60,30"], ["4.036,40", "3.727,50"], ["6.839,70", "6.327,40"]
+            ]
+        },
+        {
+            nome: "ALPARGATAS S.A. (Consolidado)", ano2: "2024", ano1: "2023",
+            dre: [
+                ["9.260,72", "5.356,31"], ["0,00", "0,00"], ["880,96", "509,54"], ["8.379,75", "4.846,77"],
+                ["3.914,69", "2.217,71"], ["4.465,06", "2.629,06"], ["1.048,95", "395,57"], ["2.834,84", "1.713,63"],
+                ["505,68", "257,19"], ["197,63", "38,93"], ["111,99", "74,35"], ["10,06", "375,94"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["10,06", "375,94"], ["348,61", "22,73"]
+            ],
+            ac: [
+                ["73,32", "181,16"], ["676,40", "593,38"], ["749,71", "774,54"], ["1.125,45", "1.022,03"],
+                ["265,61", "2.816,29"], ["0,00", "0,00"], ["1.391,06", "3.838,33"], ["774,28", "2.218,82"],
+                ["0,00", "0,00"], ["774,28", "2.218,82"], ["2.915,05", "6.831,68"]
+            ],
+            pc: [
+                ["1.817,85", "834,46"], ["351,49", "103,86"], ["286,87", "105,07"], ["31,46", "79,25"],
+                ["213,15", "107,67"], ["1.476,53", "941,68"], ["339,80", "120,29"], ["4.517,13", "2.292,28"]
+            ],
+            anc: [
+                ["603,82", "2.367,54"], ["4,19", "4,06"], ["2.308,91", "890,93"], ["0,00", "0,00"],
+                ["6.054,32", "2.457,03"], ["15.253,55", "5.975,90"]
+            ],
+            pnc: [
+                ["3.014,90", "754,52"], ["2.317,18", "1.738,23"], ["5.122,08", "1.080,27"], ["1,24", "9,92"],
+                ["283,50", "120,52"], ["7.721,52", "2.929,10"], ["15.253,55", "5.975,90"]
+            ]
+        },
+        {
+            nome: "ATACADÃO S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["127,79", "121,41"], ["0,00", "0,00"], ["12,16", "11,55"], ["115,64", "109,86"],
+                ["94,46", "89,20"], ["21,18", "20,66"], ["7,38", "7,55"], ["6,20", "6,34"],
+                ["4,70", "4,50"], ["3,32", "3,94"], ["1,94", "1,51"], ["1,62", "0,04"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["1,51", "0,04"], ["0,43", "0,60"]
+            ],
+            ac: [
+                ["15,21", "12,02"], ["0,00", "0,27"], ["15,21", "12,29"], ["17,78", "15,30"],
+                ["5,63", "5,32"], ["0,00", "0,00"], ["23,41", "20,61"], ["12,59", "11,73"],
+                ["0,00", "0,00"], ["12,59", "11,73"], ["51,21", "44,64"]
+            ],
+            pc: [
+                ["20,10", "20,06"], ["1,21", "1,33"], ["0,80", "0,74"], ["0,17", "0,00"],
+                ["15,58", "12,30"], ["11,97", "11,51"], ["1,44", "1,49"], ["51,27", "47,43"]
+            ],
+            anc: [
+                ["12,15", "10,65"], ["30,06", "30,60"], ["0,03", "0,00"], ["0,00", "0,00"],
+                ["36,83", "37,49"], ["100,19", "92,77"]
+            ],
+            pnc: [
+                ["26,30", "24,51"], ["9,96", "9,96"], ["3,99", "3,76"], ["0,28", "0,28"],
+                ["8,95", "7,39"], ["22,61", "20,83"], ["100,19", "92,77"]
+            ]
+        },
+        {
+            nome: "BASF S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["22.724,05", "23.634,47"], ["0,00", "0,00"], ["2.161,72", "2.248,33"], ["20.562,34", "21.386,15"],
+                ["15.066,28", "15.211,92"], ["5.350,42", "6.319,86"], ["2.009,38", "2.109,45"], ["1.687,88", "1.771,94"],
+                ["2.617,04", "2.559,42"], ["95,92", "339,53"], ["2.201,04", "1.828,03"], ["1.141,23", "1.367,55"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["1.141,23", "1.367,55"], ["305,67", "391,51"]
+            ],
+            ac: [
+                ["1.139,11", "314,63"], ["232,68", "191,76"], ["1.371,79", "506,38"], ["7.117,85", "6.809,65"],
+                ["2.704,19", "1.516,23"], ["0,00", "0,00"], ["9.822,04", "8.325,88"], ["3.688,02", "4.261,35"],
+                ["0,00", "0,00"], ["3.688,02", "4.261,35"], ["14.881,85", "13.093,61"]
+            ],
+            pc: [
+                ["1.210,17", "1.063,48"], ["155,18", "157,89"], ["472,29", "447,48"], ["99,73", "106,48"],
+                ["9.257,46", "8.473,73"], ["1.233,85", "561,00"], ["0,00", "0,00"], ["12.428,67", "10.810,04"]
+            ],
+            anc: [
+                ["1.614,04", "1.436,84"], ["0,91", "0,91"], ["2.984,00", "3.059,73"], ["0,00", "0,00"],
+                ["3.399,35", "3.478,82"], ["19.895,24", "18.009,27"]
+            ],
+            pnc: [
+                ["700,55", "657,32"], ["4.628,71", "4.628,71"], ["907,45", "843,38"], ["53,42", "31,49"],
+                ["1.283,28", "1.101,31"], ["6.766,02", "6.541,91"], ["19.895,24", "18.009,27"]
+            ]
+        },
+        {
+            nome: "BRF S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["59.252,03", "67.831,82"], ["0,00", "0,00"], ["5.636,59", "6.452,78"], ["53.615,44", "61.379,04"],
+                ["44.781,74", "45.543,22"], ["8.833,70", "15.835,82"], ["757,84", "953,06"], ["7.454,16", "8.082,66"],
+                ["4.136,31", "3.645,84"], ["214,44", "40,29"], ["1.315,47", "1.855,33"], ["1.984,71", "5.049,87"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["1.984,71", "5.049,87"], ["115,85", "1.357,97"]
+            ],
+            ac: [
+                ["11.165,36", "9.264,66"], ["894,08", "447,88"], ["12.059,44", "9.712,54"], ["6.075,01", "4.846,76"],
+                ["5.968,03", "4.766,07"], ["0,00", "0,00"], ["12.043,04", "9.612,83"], ["6.728,00", "6.628,89"],
+                ["0,00", "0,00"], ["6.728,00", "6.628,89"], ["30.830,49", "25.954,26"]
+            ],
+            pc: [
+                ["13.558,28", "12.592,01"], ["1.141,95", "585,13"], ["1.557,05", "984,46"], ["382,98", "76,94"],
+                ["1.263,58", "1.096,89"], ["2.245,09", "3.396,16"], ["671,65", "658,76"], ["20.820,58", "19.390,35"]
+            ],
+            anc: [
+                ["9.973,87", "10.470,58"], ["129,28", "97,90"], ["15.068,23", "14.608,91"], ["1.692,57", "468,86"],
+                ["21.870,72", "20.847,25"], ["62.675,08", "57.272,09"]
+            ],
+            pnc: [
+                ["25.355,30", "22.238,09"], ["13.349,16", "13.349,16"], ["2.763,36", "2.763,36"], ["0,00", "0,00"],
+                ["2.079,25", "0,00"], ["16.499,20", "15.643,66"], ["62.675,08", "57.272,09"]
+            ]
+        },
+        {
+            nome: "EMBRAER S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["39.148,35", "28.855,50"], ["0,00", "0,00"], ["3.724,15", "2.745,00"], ["35.424,20", "26.110,50"],
+                ["29.041,90", "21.607,10"], ["6.382,30", "4.503,40"], ["1.074,80", "1.022,50"], ["1.671,40", "1.569,50"],
+                ["2.312,10", "1.799,40"], ["136,00", "388,80"], ["1.648,90", "835,70"], ["3.108,90", "558,90"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["3.108,90", "558,90"], ["1.185,10", "225,50"]
+            ],
+            ac: [
+                ["9.678,70", "7.887,30"], ["3.961,50", "2.525,80"], ["13.640,20", "10.413,10"], ["3.855,80", "2.464,60"],
+                ["4.649,80", "3.676,70"], ["0,00", "0,00"], ["8.505,60", "6.141,30"], ["18.181,10", "12.761,70"],
+                ["0,00", "0,00"], ["18.181,10", "12.761,70"], ["40.326,90", "29.316,10"]
+            ],
+            pc: [
+                ["6.251,50", "3.991,80"], ["283,60", "206,20"], ["772,00", "946,90"], ["111,80", "49,80"],
+                ["2.227,80", "1.608,80"], ["16.577,70", "9.905,50"], ["1.122,60", "1.037,10"], ["27.347,00", "17.746,10"]
+            ],
+            anc: [
+                ["4.454,10", "2.465,10"], ["270,60", "136,40"], ["12.669,50", "8.998,60"], ["87,10", "87,10"],
+                ["28.438,70", "20.420,00"], ["73.219,70", "52.201,20"]
+            ],
+            pnc: [
+                ["25.161,80", "19.740,90"], ["5.159,60", "5.159,60"], ["15.364,00", "11.234,80"], ["0,00", "0,00"],
+                ["274,40", "1.593,10"], ["20.710,90", "14.714,20"], ["73.219,70", "52.201,20"]
+            ]
+        },
+        {
+            nome: "FERBASA S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["2.770,41", "2.554,32"], ["0,00", "0,00"], ["263,55", "242,99"], ["2.506,86", "2.311,33"],
+                ["1.901,21", "1.840,13"], ["605,66", "471,20"], ["210,03", "218,22"], ["19,37", "21,55"],
+                ["73,38", "95,42"], ["72,52", "59,51"], ["189,29", "243,33"], ["419,64", "319,84"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["419,64", "319,84"], ["36,75", "7,92"]
+            ],
+            ac: [
+                ["464,09", "341,79"], ["382,66", "463,30"], ["846,75", "805,09"], ["200,71", "197,57"],
+                ["142,15", "62,45"], ["0,00", "0,00"], ["342,85", "260,02"], ["556,13", "519,15"],
+                ["0,00", "0,00"], ["556,13", "519,15"], ["1.745,72", "1.584,25"]
+            ],
+            pc: [
+                ["127,10", "147,83"], ["101,48", "104,06"], ["39,02", "24,14"], ["0,06", "0,06"],
+                ["108,72", "138,89"], ["260,79", "72,22"], ["15,30", "11,94"], ["652,46", "499,15"]
+            ],
+            anc: [
+                ["307,91", "392,94"], ["66,89", "0,12"], ["2.252,90", "2.119,02"], ["25,61", "25,75"],
+                ["2.334,24", "2.133,51"], ["4.387,88", "4.110,70"]
+            ],
+            pnc: [
+                ["394,65", "420,06"], ["1.470,40", "1.470,40"], ["36,09", "41,75"], ["0,00", "0,00"],
+                ["1.859,89", "1.705,10"], ["3.340,77", "3.191,49"], ["4.387,88", "4.110,70"]
+            ]
+        },
+        {
+            nome: "FERTILIZANTES HERINGER S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["5.093,08", "5.896,61"], ["0,00", "0,00"], ["484,50", "560,94"], ["4.608,58", "5.335,67"],
+                ["4.476,71", "5.327,17"], ["131,88", "8,50"], ["197,35", "165,64"], ["189,00", "216,14"],
+                ["882,43", "95,17"], ["1,63", "3,68"], ["112,53", "72,90"], ["-1.022,74", "-391,86"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["-1.022,74", "-391,86"], ["132,00", "-30,86"]
+            ],
+            ac: [
+                ["98,41", "40,93"], ["0,00", "0,00"], ["98,41", "40,93"], ["461,89", "553,25"],
+                ["217,89", "538,76"], ["0,00", "0,00"], ["679,77", "1.092,01"], ["1.479,33", "1.070,72"],
+                ["0,00", "0,00"], ["1.479,33", "1.070,72"], ["2.257,51", "2.203,65"]
+            ],
+            pc: [
+                ["2.464,46", "1.540,00"], ["34,34", "35,62"], ["8,03", "2,23"], ["0,00", "0,00"],
+                ["94,73", "49,58"], ["123,12", "167,83"], ["24,57", "25,70"], ["2.843,27", "1.971,65"]
+            ],
+            anc: [
+                ["247,35", "261,15"], ["0,00", "0,00"], ["585,51", "531,11"], ["0,00", "0,00"],
+                ["611,04", "538,66"], ["3.115,90", "3.003,46"]
+            ],
+            pnc: [
+                ["1.419,86", "1.024,30"], ["585,52", "585,52"], ["36,00", "36,61"], ["0,00", "0,00"],
+                ["-1.768,75", "-614,61"], ["-1.147,22", "7,52"], ["3.115,90", "3.003,46"]
+            ]
+        },
+        {
+            nome: "FIAÇÃO E TECIDOS CEDRO E CACHOEIRA S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["1.145,77", "1.232,71"], ["0,00", "0,00"], ["109,00", "117,27"], ["1.036,78", "1.115,44"],
+                ["729,59", "779,92"], ["307,19", "335,52"], ["57,26", "50,02"], ["60,86", "63,64"],
+                ["89,87", "95,12"], ["23,83", "33,16"], ["6,75", "7,60"], ["82,13", "101,19"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["82,13", "101,19"], ["-28,46", "21,00"]
+            ],
+            ac: [
+                ["5,88", "81,94"], ["9,52", "2,81"], ["15,40", "84,75"], ["148,23", "135,43"],
+                ["29,95", "80,30"], ["0,00", "0,00"], ["178,18", "215,73"], ["194,49", "174,83"],
+                ["0,00", "0,00"], ["194,49", "174,83"], ["388,07", "475,31"]
+            ],
+            pc: [
+                ["90,26", "63,88"], ["26,08", "22,21"], ["34,95", "31,90"], ["0,00", "0,00"],
+                ["17,77", "101,11"], ["128,66", "108,74"], ["16,42", "12,54"], ["314,14", "340,38"]
+            ],
+            anc: [
+                ["138,91", "43,51"], ["0,10", "0,09"], ["415,28", "362,17"], ["0,00", "0,00"],
+                ["417,10", "363,38"], ["944,07", "882,19"]
+            ],
+            pnc: [
+                ["319,34", "341,81"], ["150,00", "150,00"], ["61,59", "61,42"], ["0,00", "0,00"],
+                ["99,01", "-11,42"], ["310,60", "200,01"], ["944,07", "882,19"]
+            ]
+        },
+        {
+            nome: "GERDAU S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["7.176,55", "6.685,23"], ["0,00", "0,00"], ["682,70", "635,96"], ["6.493,85", "6.049,27"],
+                ["4.792,96", "5.521,66"], ["972,19", "1.256,31"], ["96,85", "120,50"], ["34,34", "30,69"],
+                ["408,21", "939,25"], ["-7.057,90", "-4.321,62"], ["460,63", "337,90"], ["7.927,69", "4.849,04"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["7.927,69", "4.849,04"], ["282,72", "426,12"]
+            ],
+            ac: [
+                ["1.651,90", "306,47"], ["2.648,01", "1.597,11"], ["4.299,91", "1.903,58"], ["1.253,57", "1.203,99"],
+                ["122,45", "88,57"], ["0,00", "0,00"], ["1.376,02", "1.292,55"], ["1.093,39", "1.099,74"],
+                ["0,00", "0,00"], ["1.093,39", "1.099,74"], ["6.769,32", "4.295,87"]
+            ],
+            pc: [
+                ["511,89", "497,00"], ["73,49", "61,30"], ["54,44", "60,44"], ["0,00", "0,00"],
+                ["261,09", "233,68"], ["37,99", "168,92"], ["14,89", "15,31"], ["953,80", "1.036,64"]
+            ],
+            anc: [
+                ["2.283,25", "1.355,17"], ["54.086,94", "46.158,63"], ["1.802,53", "1.670,24"], ["0,00", "0,00"],
+                ["55.919,55", "47.860,88"], ["64.972,12", "53.511,92"]
+            ],
+            pnc: [
+                ["6.069,57", "3.416,31"], ["24.273,23", "20.215,34"], ["10.160,00", "3.067,37"], ["-722,68", "-138,59"],
+                ["24.238,22", "25.914,83"], ["57.948,76", "49.058,96"], ["64.972,12", "53.511,92"]
+            ]
+        },
+        {
+            nome: "IOCHPEMAXION S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["16.943,65", "16.527,46"], ["0,00", "0,00"], ["1.611,83", "1.572,24"], ["15.331,81", "14.955,22"],
+                ["13.510,38", "13.446,98"], ["1.821,43", "1.508,25"], ["722,39", "675,91"], ["76,15", "81,67"],
+                ["656,03", "734,03"], ["1,86", "-31,91"], ["220,46", "216,15"], ["585,46", "264,70"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["585,46", "264,70"], ["205,38", "158,81"]
+            ],
+            ac: [
+                ["2.463,48", "2.962,37"], ["43,49", "28,28"], ["2.506,96", "2.990,64"], ["1.449,12", "1.261,05"],
+                ["976,08", "942,15"], ["0,00", "0,00"], ["2.425,20", "2.203,20"], ["2.458,78", "2.320,31"],
+                ["0,00", "0,00"], ["2.458,78", "2.320,31"], ["7.390,95", "7.514,15"]
+            ],
+            pc: [
+                ["2.263,04", "1.906,47"], ["526,16", "451,02"], ["211,13", "145,46"], ["99,67", "13,47"],
+                ["540,81", "421,83"], ["614,71", "1.631,60"], ["50,63", "47,54"], ["4.306,16", "4.617,39"]
+            ],
+            anc: [
+                ["918,75", "772,63"], ["230,04", "159,77"], ["5.061,61", "4.118,26"], ["-62,35", "-55,54"],
+                ["7.651,68", "6.247,33"], ["15.961,37", "14.534,12"]
+            ],
+            pnc: [
+                ["6.584,23", "5.831,70"], ["1.576,95", "1.576,95"], ["2.748,68", "1.917,81"], ["0,00", "0,00"],
+                ["807,71", "645,81"], ["5.070,98", "4.085,03"], ["15.961,37", "14.534,12"]
+            ]
+        },
+        {
+            nome: "MAGAZINE LUIZA S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["42.037,01", "40.633,58"], ["0,00", "0,00"], ["3.998,94", "3.865,44"], ["38.038,07", "36.768,15"],
+                ["26.604,27", "26.410,81"], ["11.627,26", "10.163,88"], ["1.373,72", "1.335,20"], ["7.131,58", "7.002,07"],
+                ["2.195,28", "2.798,32"], ["1.559,53", "2.198,76"], ["720,23", "1.106,10"], ["87,38", "-2.064,37"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["87,38", "-2.064,37"], ["-361,33", "-1.085,26"]
+            ],
+            ac: [
+                ["1.827,20", "2.593,35"], ["337,89", "779,07"], ["2.165,09", "3.372,42"], ["5.833,53", "5.885,45"],
+                ["3.941,07", "3.466,00"], ["0,00", "0,00"], ["9.774,60", "9.351,45"], ["7.611,13", "7.497,30"],
+                ["0,00", "0,00"], ["7.611,13", "7.497,30"], ["19.550,82", "20.221,16"]
+            ],
+            pc: [
+                ["10.283,12", "9.324,07"], ["558,57", "401,87"], ["363,00", "359,97"], ["107,06", "100,96"],
+                ["3.843,72", "4.121,01"], ["1.402,17", "2.954,35"], ["152,91", "145,90"], ["16.710,55", "17.408,13"]
+            ],
+            anc: [
+                ["7.236,79", "7.222,01"], ["971,86", "322,52"], ["5.070,10", "5.184,58"], ["-2.548,22", "-990,60"],
+                ["10.524,25", "10.011,90"], ["37.311,86", "37.455,07"]
+            ],
+            pnc: [
+                ["9.282,05", "10.436,41"], ["13.602,50", "12.352,50"], ["-503,57", "-2.071,20"], ["0,00", "0,00"],
+                ["768,55", "319,84"], ["11.319,26", "9.610,53"], ["37.311,86", "37.455,07"]
+            ]
+        },
+        {
+            nome: "MARISA LOJAS S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["1.538,53", "1.819,15"], ["0,00", "0,00"], ["146,36", "173,05"], ["1.392,17", "1.646,10"],
+                ["708,62", "836,64"], ["683,55", "809,46"], ["176,95", "252,49"], ["446,35", "553,42"],
+                ["276,08", "252,98"], ["103,78", "292,30"], ["74,35", "108,25"], ["-245,26", "-433,49"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["-245,26", "-433,49"], ["70,53", "87,27"]
+            ],
+            ac: [
+                ["92,05", "92,33"], ["4,66", "0,00"], ["96,98", "92,05"], ["194,56", "646,83"],
+                ["72,32", "29,79"], ["0,00", "0,00"], ["719,15", "224,35"], ["145,60", "260,10"],
+                ["0,00", "0,00"], ["145,60", "260,10"], ["961,73", "576,50"]
+            ],
+            pc: [
+                ["311,30", "507,56"], ["46,35", "49,28"], ["165,98", "80,77"], ["0,49", "25,49"],
+                ["215,93", "812,17"], ["118,83", "116,80"], ["26,01", "34,45"], ["884,88", "1.626,52"]
+            ],
+            anc: [
+                ["787,76", "870,98"], ["0,00", "0,00"], ["565,28", "502,56"], ["0,00", "0,00"],
+                ["621,18", "540,00"], ["2.453,89", "1.904,26"]
+            ],
+            pnc: [
+                ["734,77", "826,90"], ["2.312,07", "1.694,93"], ["6,60", "23,82"], ["-1,24", "-1,24"],
+                ["-2.032,82", "-1.717,04"], ["284,61", "0,47"], ["2.453,89", "1.904,26"]
+            ]
+        },
+        {
+            nome: "PETROBRAS S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["542,43", "565,82"], ["0,00", "0,00"], ["53,83", "51,60"], ["490,83", "511,99"],
+                ["244,37", "242,06"], ["246,46", "269,93"], ["9,93", "7,95"], ["26,13", "25,16"],
+                ["24,16", "96,43"], ["46,00", "69,73"], ["10,82", "10,49"], ["54,73", "177,48"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["177,48", "54,73"], ["17,72", "52,32"]
+            ],
+            ac: [
+                ["20,25", "61,61"], ["26,40", "13,65"], ["46,65", "75,26"], ["22,08", "29,70"],
+                ["24,93", "14,93"], ["0,00", "0,00"], ["47,01", "44,63"], ["41,55", "37,18"],
+                ["0,00", "0,00"], ["41,55", "37,18"], ["135,21", "157,08"]
+            ],
+            pc: [
+                ["37,66", "23,30"], ["14,34", "14,19"], ["29,01", "26,46"], ["16,45", "17,13"],
+                ["66,55", "49,45"], ["15,89", "20,92"], ["14,92", "12,46"], ["194,81", "163,93"]
+            ],
+            anc: [
+                ["127,63", "129,74"], ["4,08", "6,57"], ["843,92", "742,77"], ["0,00", "0,00"],
+                ["861,96", "764,07"], ["1.124,80", "1.050,89"]
+            ],
+            pnc: [
+                ["562,48", "504,62"], ["205,43", "205,43"], ["69,35", "18,28"], ["2,46", "0,54"],
+                ["95,19", "159,17"], ["367,51", "382,34"], ["1.124,80", "1.050,89"]
+            ]
+        },
+        {
+            nome: "RESTOQUEVESTE S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["1.228,41", "1.226,50"], ["0,00", "0,00"], ["116,86", "116,68"], ["1.111,56", "1.109,82"],
+                ["408,29", "380,99"], ["703,27", "728,84"], ["170,69", "163,39"], ["490,20", "511,31"],
+                ["61,70", "90,80"], ["1,04", "-21,68"], ["7,82", "7,64"], ["-50,51", "-10,64"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["-50,51", "-10,64"], ["11,31", "73,30"]
+            ],
+            ac: [
+                ["35,26", "31,20"], ["19,64", "16,91"], ["54,90", "48,11"], ["173,54", "113,72"],
+                ["10,63", "67,00"], ["0,00", "0,00"], ["184,17", "180,72"], ["249,10", "296,39"],
+                ["0,00", "0,00"], ["249,10", "296,39"], ["488,17", "525,21"]
+            ],
+            pc: [
+                ["104,12", "96,66"], ["49,11", "49,39"], ["30,66", "49,02"], ["0,17", "20,90"],
+                ["5,42", "15,92"], ["107,81", "56,15"], ["9,29", "37,12"], ["322,05", "309,67"]
+            ],
+            anc: [
+                ["317,08", "308,87"], ["0,32", "0,09"], ["335,56", "308,80"], ["0,00", "0,00"],
+                ["851,56", "818,84"], ["1.656,81", "1.652,93"]
+            ],
+            pnc: [
+                ["291,48", "310,56"], ["934,81", "924,76"], ["48,45", "48,42"], ["0,00", "0,00"],
+                ["60,02", "59,52"], ["1.043,28", "1.032,69"], ["1.656,81", "1.652,93"]
+            ]
+        },
+        {
+            nome: "VOTORANTIM CIMENTOS S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["29.357,31", "28.377,21"], ["0,00", "0,00"], ["2.792,73", "2.699,50"], ["26.564,57", "25.677,71"],
+                ["20.693,41", "20.116,69"], ["5.871,16", "5.561,02"], ["1.508,81", "1.311,30"], ["1.012,81", "936,29"],
+                ["2.751,01", "1.936,51"], ["522,46", "-416,95"], ["1.324,22", "936,92"], ["1.400,30", "2.730,80"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["1.400,30", "2.730,80"], ["326,60", "112,92"]
+            ],
+            ac: [
+                ["4.070,98", "4.856,96"], ["1.136,84", "1.056,57"], ["5.207,82", "5.913,53"], ["4.100,38", "2.969,39"],
+                ["3.499,96", "780,41"], ["0,00", "0,00"], ["7.069,77", "4.280,37"], ["1.704,31", "1.641,63"],
+                ["0,00", "0,00"], ["1.704,31", "1.641,63"], ["13.981,90", "11.835,53"]
+            ],
+            pc: [
+                ["4.521,50", "3.899,03"], ["719,91", "721,93"], ["420,62", "421,49"], ["214,80", "559,04"],
+                ["1.899,39", "1.703,79"], ["595,36", "1.100,60"], ["510,81", "483,24"], ["9.472,18", "8.299,33"]
+            ],
+            anc: [
+                ["3.166,28", "2.647,81"], ["1.847,06", "1.111,04"], ["30.809,36", "26.551,73"], ["-8.519,12", "-5.383,85"],
+                ["34.181,57", "28.636,15"], ["51.329,75", "43.119,49"]
+            ],
+            pnc: [
+                ["20.246,26", "17.276,08"], ["7.708,35", "7.708,35"], ["4.735,18", "5.100,54"], ["0,00", "0,00"],
+                ["0,00", "0,00"], ["21.611,32", "17.544,07"], ["51.329,75", "43.119,49"]
+            ]
+        },
+        {
+            nome: "WEG S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["41.980,51", "35.920,71"], ["0,00", "0,00"], ["3.417,10", "3.993,57"], ["37.986,94", "32.503,60"],
+                ["21.702,74", "25.173,10"], ["12.813,85", "10.800,86"], ["1.299,42", "1.044,89"], ["2.987,31", "2.426,46"],
+                ["1.729,34", "1.424,86"], ["867,51", "831,39"], ["1.553,65", "1.942,12"], ["7.908,51", "6.590,80"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["7.908,51", "6.590,80"], ["723,18", "1.589,75"]
+            ],
+            ac: [
+                ["7.347,60", "6.488,45"], ["615,19", "859,23"], ["7.103,65", "8.206,83"], ["7.394,41", "6.070,56"],
+                ["1.716,17", "1.271,82"], ["0,00", "0,00"], ["7.342,38", "9.110,58"], ["9.903,95", "7.116,29"],
+                ["0,00", "0,00"], ["7.116,29", "9.903,95"], ["27.221,36", "21.562,31"]
+            ],
+            pc: [
+                ["3.778,12", "2.190,09"], ["1.053,54", "760,61"], ["1.809,85", "1.120,43"], ["561,68", "482,90"],
+                ["4.040,29", "2.877,19"], ["3.238,83", "2.243,41"], ["1.333,59", "1.183,42"], ["15.454,27", "11.219,69"]
+            ],
+            anc: [
+                ["1.442,22", "1.090,40"], ["77,48", "71,81"], ["7.294,84", "9.933,66"], ["0,00", "0,00"],
+                ["8.843,56", "12.826,12"], ["31.496,27", "41.489,70"]
+            ],
+            pnc: [
+                ["2.910,22", "2.421,81"], ["7.504,52", "6.504,52"], ["5.470,19", "3.076,90"], ["-47,84", "-55,98"],
+                ["10.198,35", "8.329,34"], ["23.125,22", "17.854,78"], ["41.489,70", "31.496,27"]
+            ]
+        },
+        {
+            nome: "YAKULT S.A.", ano2: "2024", ano1: "2023",
+            dre: [
+                ["568.826,99", "604.046,38"], ["0,00", "0,00"], ["54.111,99", "57.462,38"], ["514.715,00", "546.584,00"],
+                ["263.676,00", "264.411,00"], ["251.039,00", "282.173,00"], ["45.465,00", "48.410,00"], ["200.097,00", "207.304,00"],
+                ["0,00", "0,00"], ["1.494,00", "18.800,00"], ["28.515,00", "33.499,00"], ["37.482,00", "36.174,00"],
+                ["0,00", "0,00"], ["0,00", "0,00"], ["37.482,00", "36.174,00"], ["10.917,00", "9.601,00"]
+            ],
+            ac: [
+                ["262.537,00", "252.451,00"], ["0,00", "0,00"], ["262.537,00", "252.451,00"], ["52.894,00", "52.717,00"],
+                ["16.439,00", "15.456,00"], ["0,00", "0,00"], ["69.333,00", "68.173,00"], ["66.178,00", "90.955,00"],
+                ["0,00", "0,00"], ["66.178,00", "90.955,00"], ["398.048,00", "411.579,00"]
+            ],
+            pc: [
+                ["0,00", "0,00"], ["11.211,00", "15.969,00"], ["8.321,00", "5.621,00"], ["1.523,00", "1.523,00"],
+                ["24.490,00", "22.271,00"], ["0,00", "0,00"], ["0,00", "0,00"], ["67.700,00", "66.026,00"]
+            ],
+            anc: [
+                ["66.970,00", "46.512,00"], ["5.925,00", "5.200,00"], ["170.946,00", "148.949,00"], ["0,00", "0,00"],
+                ["176.940,00", "154.218,00"], ["641.958,00", "612.309,00"]
+            ],
+            pnc: [
+                ["52.109,00", "35.283,00"], ["247.600,00", "241.000,00"], ["4.055,00", "4.055,00"], ["0,00", "0,00"],
+                ["270.494,00", "265.945,00"], ["522.149,00", "511.000,00"], ["641.958,00", "612.309,00"]
+            ]
+        }
+    ];
+
+    let currentIndex = 0;
+
+    function renderCompany(index) {
+        const emp = empresas[index];
+        
+        // Atualiza Titulo Empresa
+        document.getElementById('nome-empresa').textContent = emp.nome;
+
+        // Atualiza Anos (Data 1 e Data 2)
+        document.querySelectorAll('.cabecalho-ano2').forEach(el => el.textContent = emp.ano2);
+        document.querySelectorAll('.cabecalho-ano1').forEach(el => el.textContent = emp.ano1);
+
+        // Preenche DRE
+        const dreLines = document.querySelectorAll('.dre-dinamico .linha');
+        emp.dre.forEach((vals, i) => {
+            if (dreLines[i]) {
+                dreLines[i].querySelectorAll('.valor')[0].textContent = vals[0];
+                dreLines[i].querySelectorAll('.valor')[1].textContent = vals[1];
+            }
+        });
+
+        // Preenche Ativo Circulante
+        const acLines = document.querySelectorAll('.ac-dinamico .linha');
+        emp.ac.forEach((vals, i) => {
+            if (acLines[i]) {
+                acLines[i].querySelectorAll('.valor')[0].textContent = vals[0];
+                acLines[i].querySelectorAll('.valor')[1].textContent = vals[1];
+            }
+        });
+
+        // Preenche Passivo Circulante
+        const pcLines = document.querySelectorAll('.pc-dinamico .linha');
+        emp.pc.forEach((vals, i) => {
+            if (pcLines[i]) {
+                pcLines[i].querySelectorAll('.valor')[0].textContent = vals[0];
+                pcLines[i].querySelectorAll('.valor')[1].textContent = vals[1];
+            }
+        });
+
+        // Preenche Ativo Não Circulante
+        const ancLines = document.querySelectorAll('.anc-dinamico .linha');
+        emp.anc.forEach((vals, i) => {
+            if (ancLines[i]) {
+                ancLines[i].querySelectorAll('.valor')[0].textContent = vals[0];
+                ancLines[i].querySelectorAll('.valor')[1].textContent = vals[1];
+            }
+        });
+
+        // Preenche Passivo Não Circulante
+        const pncLines = document.querySelectorAll('.pnc-dinamico .linha');
+        emp.pnc.forEach((vals, i) => {
+            if (pncLines[i]) {
+                pncLines[i].querySelectorAll('.valor')[0].textContent = vals[0];
+                pncLines[i].querySelectorAll('.valor')[1].textContent = vals[1];
+            }
+        });
+    }
+
+    // Navegação Desktop (Setas e F7)
+    document.addEventListener('keydown', (event) => {
+        if (event.key === "ArrowRight") {
+            event.preventDefault();
+            currentIndex = (currentIndex + 1) % empresas.length;
+            renderCompany(currentIndex);
+        } 
+        else if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            currentIndex = (currentIndex - 1 + empresas.length) % empresas.length;
+            renderCompany(currentIndex);
+        }
+        else if (event.key === "F7") {
+            event.preventDefault();
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch((err) => {
+                    console.warn(`Erro ao tentar modo foco: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    });
+
+    // Navegação Mobile (Swipe Horizontal)
+    let touchstartX = 0;
+    let touchstartY = 0;
+    let touchendX = 0;
+    let touchendY = 0;
+
+    document.addEventListener('touchstart', e => {
+        touchstartX = e.changedTouches[0].screenX;
+        touchstartY = e.changedTouches[0].screenY;
+    });
+
+    document.addEventListener('touchend', e => {
+        touchendX = e.changedTouches[0].screenX;
+        touchendY = e.changedTouches[0].screenY;
+        handleGesture();
+    });
+
+    function handleGesture() {
+        const deltaX = touchendX - touchstartX;
+        const deltaY = touchendY - touchstartY;
+
+        // O movimento deve ser mais horizontal do que vertical e passar de 50px
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 50) {
+            if (deltaX < 0) {
+                // Deslizou para a Esquerda (Próxima Empresa)
+                currentIndex = (currentIndex + 1) % empresas.length;
+                renderCompany(currentIndex);
+            } else {
+                // Deslizou para a Direita (Empresa Anterior)
+                currentIndex = (currentIndex - 1 + empresas.length) % empresas.length;
+                renderCompany(currentIndex);
+            }
+        }
+    }
+
+    // Iniciar a primeira empresa ao abrir a tela
+    renderCompany(currentIndex);
+</script>
+</body>
+</html>
